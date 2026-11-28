@@ -142,6 +142,11 @@ cp -r /etc/netplan "$BACKUP_DIR/netplan-bak" 2>/dev/null || true
 # 3. CAI DAT PACKAGE
 echo -e "\n${CYN}--- BUOC 3: CAI DAT PACKAGE ---${RST}"
 export DEBIAN_FRONTEND=noninteractive
+
+# Tự động đồng ý lưu iptables khi cài (tránh bị treo màn hình hỏi)
+echo "iptables-persistent iptables-persistent/autosave_v4 boolean true" | debconf-set-selections
+echo "iptables-persistent iptables-persistent/autosave_v6 boolean true" | debconf-set-selections
+
 apt-get update -y
 apt-get install -y dnsmasq netfilter-persistent iptables-persistent curl nano iproute2 python3 bridge-utils net-tools
 
