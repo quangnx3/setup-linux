@@ -190,7 +190,7 @@ systemctl disable --now systemd-resolved 2>/dev/null || true
 chattr -i /etc/resolv.conf 2>/dev/null || true
 rm -f /etc/resolv.conf
 cat > /etc/resolv.conf <<EOF
-nameserver $SERVER_IP
+nameserver 127.0.0.1
 nameserver $CLIENT_IP
 nameserver 8.8.8.8
 EOF
