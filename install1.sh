@@ -250,6 +250,6 @@ if ! command -v tailscale >/dev/null 2>&1; then
     curl -fsSL https://tailscale.com/install.sh | sh
 fi
 log "Chay lenh sau de login Tailscale (neu chua):"
-echo -e "${YEL}sudo tailscale up --advertise-routes=10.0.0.0/8 --accept-routes --hostname=relay-03${RST}"
+echo -e "${YEL}sudo tailscale up --advertise-routes=10.0.0.0/8 --accept-routes --hostname=$(hostname)${RST}"
 
 echo -e "\n${GRN}=== HOAN TAT CAI DAT SERVER ===${RST}"
