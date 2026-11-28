@@ -64,18 +64,75 @@ BR_MEM2="${REMAINING2[$((IDX_GW-1))]}"
 
 log "INTERNET: $IF_INET | CLIENT: $BR_MEM1 | GATEWAY: $BR_MEM2"
 
-# 2. THONG TIN MANG
+# 2. THONG TIN MANG (Nhap va Kiem tra tu dong)
 echo -e "\n${CYN}--- BUOC 2: THONG TIN MANG ---${RST}"
-CLIENT_CIDR=$(ask "Dai IP noi bo CIDR" "10.248.74.128/28")
-PREFIX="${CLIENT_CIDR#*/}"
-HC=$(python3 -c "import ipaddress; print(ipaddress.IPv4Network('$CLIENT_CIDR', strict=False).num_addresses - 2)")
 
-CLIENT_IP=$(ask "IP cua may CLIENT (Windows)" "$(ip_offset "$CLIENT_CIDR" 1)")
-SERVER_IP=$(ask "IP cua may SERVER LINUX" "$(ip_offset "$CLIENT_CIDR" 2)")
-GATEWAY_IP=$(ask "IP cua GATEWAY noi bo" "$(ip_offset "$CLIENT_CIDR" 3)")
-UPSTREAM_DNS=$(ask "IP upstream DNS noi bo" "10.30.95.34")
+# 2.1. Nhập IP và Subnet Mask của Client
+CLIENT_IP=$(ask "IP cua may CLIENT (Windows)" "10.248.74.146")
+CLIENT_MASK=$(ask "Subnet Mask (tu ipconfig)" "255.255.255.248")
+
+# 2.2. Tự động tính CIDR và Prefix từ IP + Mask
+eval $(python3 -c "
+import ipaddress
+try:
+    ip = ipaddress.IPv4Address('$CLIENT_IP')
+    mask = ipaddress.IPv4Address('$CLIENT_MASK')
+    net = ipaddress.IPv4Network(f'{ip}/{mask}', strict=False)
+    print(f'CLIENT_CIDR={net.with_prefixlen}')
+    print(f'PREFIX={net.prefixlen}')
+except Exception:
+    print('ERROR=1')
+")
+
+if [[ "${ERROR:-0}" == "1" ]]; then
+    err "IP hoac Subnet Mask khong hop le. Vui long chay lai script!"
+    exit 1
+fi
+
+# 2.3. Nhập IP Server và IP Gateway (có kiểm tra chéo)
+while true; do
+    SERVER_IP=$(ask "IP cua may SERVER LINUX" "")
+    if [[ "$SERVER_IP" == "$CLIENT_IP" ]]; then
+        warn "IP Server bi trung voi IP Client! Nhap lai."
+        continue
+    fi
+    # Check xem IP Server có nằm trong dải mạng không
+    CHECK_NET=$(python3 -c "import ipaddress; print('OK' if ipaddress.IPv4Address('$SERVER_IP') in ipaddress.IPv4Network('$CLIENT_CIDR') else 'FAIL')")
+    if [[ "$CHECK_NET" == "OK" ]]; then
+        break
+    else
+        warn "IP Server ($SERVER_IP) nam NGOAI dai mang $CLIENT_CIDR. Nhap lai."
+    fi
+done
+
+while true; do
+    GATEWAY_IP=$(ask "IP cua GATEWAY noi bo" "")
+    if [[ "$GATEWAY_IP" == "$CLIENT_IP" || "$GATEWAY_IP" == "$SERVER_IP" ]]; then
+        warn "IP Gateway bi trung voi IP Client hoac Server! Nhap lai."
+        continue
+    fi
+    # Check xem IP Gateway có nằm trong dải mạng không
+    CHECK_NET=$(python3 -c "import ipaddress; print('OK' if ipaddress.IPv4Address('$GATEWAY_IP') in ipaddress.IPv4Network('$CLIENT_CIDR') else 'FAIL')")
+    if [[ "$CHECK_NET" == "OK" ]]; then
+        break
+    else
+        warn "IP Gateway ($GATEWAY_IP) nam NGOAI dai mang $CLIENT_CIDR. Nhap lai."
+    fi
+done
+
+# 2.4. Nhập MAC Client và các thông số khác
 CLIENT_MAC=$(ask "MAC cua Client (VD: 00:23:09:75:2C:E4)")
+UPSTREAM_DNS=$(ask "IP upstream DNS noi bo" "10.30.95.34")
 DOMAINS_RAW=$(ask "Domain noi bo (cach nhau phay)" "viettelpost.vn,viettel.vn,viettelgroup.viettelad.com")
+
+# Hiển thị lại thông tin để kiểm tra
+echo -e "\n${YEL}--- KIEM TRA LAI THONG TIN VUA NHAP ---${RST}"
+echo "Dai mang (CIDR)  : $CLIENT_CIDR"
+echo "IP Client (Win)  : $CLIENT_IP"
+echo "IP Server (Lnx)  : $SERVER_IP"
+echo "IP Gateway       : $GATEWAY_IP"
+echo "MAC Client       : $CLIENT_MAC"
+read -r -p "${YEL}Nhan ENTER de tiep tuc (hoac Ctrl+C de huy)...${RST}" _
 
 # Backup
 mkdir -p "$BACKUP_DIR"
